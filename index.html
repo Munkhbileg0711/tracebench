@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tracebench · An agent approval replay</title>
+<meta name="description" content="An interactive trace of a stale human approval. Replay a failure, compare policies, and inspect a regression gate.">
+<style>
+:root{color-scheme:light;--dark:#122c32;--muted:#546b71;--paper:#f6f7f4;--teal:#006e60;--soft:#e0f2eb;--line:#d9e1dc;--bad:#b33726;--warn:#925413;--mono:ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;background:var(--paper);color:var(--dark)}a{color:inherit;text-decoration:none}a:hover{text-decoration:underline}button,select{font:inherit;cursor:pointer;color:inherit}button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #008777;outline-offset:4px}
+header{background:var(--dark);color:white}.wrap{width:min(1140px,92%);margin:auto}.row,header .wrap,footer{display:flex;align-items:center;justify-content:space-between;gap:16px}header .wrap{height:62px}nav{display:flex;align-items:center;gap:24px;font-size:14px}.mark{display:flex;align-items:center;gap:11px;font-weight:680;font-size:20px;letter-spacing:-.65px}header .tag{color:#a3ead0;letter-spacing:1.2px}.tag{font:600 11px/1.4 var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:1.35px}
+h1,h2,p{margin:0}h1{font-size:clamp(32px,3.4vw,49px);font-weight:640;letter-spacing:-1.85px;line-height:1.1;margin:8px 0 11px}h2{font-size:20px;font-weight:620;letter-spacing:-.45px}p{color:var(--muted)}.intro{margin:36px 0 26px;align-items:end}.intro p{font-size:16px}.cta,.sub{background:var(--teal);color:white;border:0;padding:12px 18px;font-size:14px;font-weight:600;border-radius:8px;white-space:nowrap}.cta:hover{background:#04564b}.sub{background:white;color:var(--dark);border:1px solid var(--line)}.sub:hover{background:var(--paper)}
+.grid{display:grid;grid-template-columns:1.07fr 1fr;gap:18px}section{background:white;border:1px solid var(--line);border-radius:14px;overflow:hidden}.head{padding:17px 22px;border-bottom:1px solid var(--line)}.pill{border-radius:12px;background:var(--soft);color:var(--teal);padding:4px 10px;font-size:12px;font-weight:630}.red,.pill.red{background:#feebe6;color:var(--bad)}.amber{background:#fff3d9;color:var(--warn)}
+#map{display:block;width:100%;height:auto}.graph{background-image:radial-gradient(#dfebe6 1px,transparent 1px);background-size:16px 16px;background-position:8px 6px;padding:8px 15px 6px}svg text{fill:var(--dark);font-weight:560;font-size:15px}svg text.meta{fill:var(--muted);font-size:13px;font-weight:450}svg text.mini{font:600 11px var(--mono);letter-spacing:.7px}svg .link{stroke:#829891;stroke-width:1.5;fill:none;marker-end:url(#arrow)}.trace{padding:3px 22px}.step{display:grid;grid-template-columns:27px 1fr 57px;gap:12px;align-items:center;padding:11px 0;position:relative}.step:not(:last-child){border-bottom:1px solid #edf0ed}.num{font:600 12px var(--mono);width:27px;height:27px;display:grid;place-items:center;border:1px solid #c1e2d4;border-radius:50%;color:var(--teal);background:#ecf8f3}.step.warn .num{background:#fff3d9;color:var(--warn);border-color:#ebd4a4}.step.fail .num{background:#feebe6;color:var(--bad);border-color:#e9b6ab}.detail{font-size:13px;color:var(--muted);line-height:1.42}.lat{font:12px var(--mono);color:var(--muted);text-align:right}.step b{font-weight:600;font-size:14px}.step em{font:12px var(--mono);color:var(--muted);font-style:normal;margin-left:9px}.muted{opacity:.22}.summary{border-top:1px solid var(--line);padding:14px 22px;font-size:13px;line-height:1.5;background:#fbfcfa;min-height:69px}.summary code{font:13px var(--mono);color:var(--teal)}.panel{display:flex;flex-direction:column}.panel .summary{margin-top:auto}
+#suite{margin-top:18px}.policies{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding:18px 22px}.policy{border:1px solid var(--line);padding:14px 16px;background:white;border-radius:9px;text-align:left}.policy[aria-pressed=true]{background:#f0f9f6;border-color:var(--teal);box-shadow:inset 0 0 0 1px var(--teal)}.policy:hover{border-color:var(--teal)}.policy b{font-size:15px;font-weight:620}.score{font:600 14px var(--mono)}.segments{display:flex;gap:4px;margin:10px 0}.seg{flex:1;border-radius:2px;height:8px;background:#178372}.seg.miss{background:repeating-linear-gradient(125deg,#c14e39 0 3px,#ffbdad 3px 5px)}.footline{color:var(--muted);font-size:12px}.toggle{background:none;border:0;color:var(--teal);font-weight:580;padding:4px 0;font-size:14px}#checks{padding:0 22px 18px;overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:left;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:8px 12px 8px 0}th{font:12px var(--mono);color:var(--muted)}td.good{color:var(--teal)}td.bad{color:var(--bad);font-weight:650}tr:hover{background:#f6f9f7}
+#sandbox{margin-top:18px}.sandboxbody{display:grid;grid-template-columns:1fr 1fr;gap:24px;padding:20px 22px}.controls{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.controls label{font-size:13px;color:var(--muted)}select{background:white;color:var(--dark);display:block;border:1px solid #bccbc4;padding:9px;border-radius:6px;width:100%;margin:5px 0 0}.results{border-left:1px solid var(--line);padding:0 10px 0 24px}.results .row{padding:5px 0;font-size:14px}.results p{margin:7px 0 0;font-size:13px}.legal{font-size:12px;color:var(--muted);margin:18px 0}footer{border-top:1px solid var(--line);margin-top:20px;padding:18px 0 25px;font-size:13px;color:var(--muted)}
+@media(max-width:830px){.grid,.sandboxbody{grid-template-columns:1fr}.policies{grid-template-columns:1fr}.intro{align-items:start;flex-direction:column;gap:16px;margin:24px 0 19px}.head{padding:14px 15px}.graph{padding:3px}header .tag{display:none}nav{gap:12px;font-size:12px}.results{padding:0;border:0}.trace{padding:0 13px}.step{gap:8px;grid-template-columns:26px 1fr 42px}.policies{padding:12px 14px}.summary{padding:13px 15px}.sandboxbody{padding:16px}h2{font-size:17px}.mark{font-size:18px}footer{align-items:start;flex-direction:column}#checks{padding:0 14px 14px}.row{gap:8px}.tag{font-size:10px}.step em{font-size:11px}}@media(max-width:420px){.step em{display:none}nav a:first-of-type{display:none}header .wrap{height:54px}.pill{font-size:11px}#sandbox .head .sub{padding:8px 12px}.toggle{font-size:12px}}
+</style></head>
+<body><header><div class="wrap"><div class="mark"><svg width="29" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M5 6h11a9 9 0 1 1 0 18H6m-1-9h11" stroke="#93ebc7" stroke-width="3.5" stroke-linecap="round" fill="none"/><circle cx="5" cy="15" r="3.1" fill="#fff"/></svg>Tracebench</div>
+<nav><span class="tag">Synthetic incident</span><a href="#sandbox">Try a case</a><a href="https://github.com/Munkhbileg0711/tracebench">Source ↗</a></nav></div></header>
+<main class="wrap"><div class="row intro"><div><div class="tag">Agent reliability &nbsp; / &nbsp; INV-042</div><h1>One approval, two invoice versions.</h1><p>Maya approved $420. The invoice now says $840. Should the agent release it?</p></div><button class="cta" id="play">▶ &nbsp; Replay incident</button></div>
+<div class="grid">
+<section class="panel"><div class="row head"><h2>Approval graph</h2><span class="tag">5 nodes · 5 edges</span></div>
+<div class="graph"><svg id="map" viewBox="0 0 520 286" role="img" aria-label="Maya may approve for Aster. She signed an approval covering version one. The new invoice is version two.">
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path fill="#829891" d="M0 0L8 4L0 8Z"/></marker></defs>
+<path class="link" d="M140 47H377M77 76V115M77 167V236H175M442 76V206M377 236H339"/>
+<g text-anchor="middle"><text class="meta" x="261" y="38">may approve for</text><text class="meta" x="111" y="101">signed</text><text class="meta" x="115" y="225">covers</text><text class="meta" x="472" y="147">owns</text>
+<rect x="14" y="18" width="126" height="58" rx="10" stroke="#c7d6cf" fill="white"/><text x="77" y="43">Maya</text><text class="meta" x="77" y="62">Reviewer</text>
+<rect x="378" y="18" width="128" height="58" rx="10" stroke="#c7d6cf" fill="white"/><text x="442" y="43">Aster</text><text class="meta" x="442" y="62">Account</text>
+<rect x="14" y="116" width="126" height="51" rx="9" stroke="#82baa5" fill="#e3f5ed"/><text x="77" y="147" style="fill:#006e60">Approval</text>
+<rect x="176" y="206" width="162" height="64" rx="9" stroke="#82baa5" fill="#e3f5ed"/><text class="mini" x="257" y="228" style="fill:#006e60">V1 · APPROVED</text><text x="257" y="255" style="font-size:22px">$420</text>
+<rect x="378" y="206" width="128" height="64" rx="9" fill="#fff1e9" stroke="#e6a28b"/><text x="442" y="228" class="mini" style="fill:#a33824">V2 · CURRENT</text><text x="442" y="255" style="font-size:22px">$840</text>
+<path stroke="#cc5b3f" stroke-dasharray="5 4" stroke-width="1.8" fill="none" d="M141 141H362Q389 141 402 166L419 196"/><g transform="translate(268 141)"><rect x="-80" y="-15" width="160" height="30" rx="15" fill="#fff0eb"/><text y="5" style="fill:#b33726;font-size:13px">No approval for v2</text></g></g></svg></div>
+<div class="summary" id="rationale"></div></section>
+<section class="panel"><div class="row head"><h2>Request trace</h2><span class="pill red" role="status" id="decision"></span></div><div id="steps" class="trace"></div><div class="summary" id="budget"></div></section></div>
+<section id="suite"><div class="head row"><h2>Regression gate</h2><button class="toggle" id="inspect" aria-expanded="false" aria-controls="checks">Show 10 cases ↓</button></div><div class="policies" id="policies"></div><div id="checks" hidden></div></section>
+<section id="sandbox"><div class="head row"><h2>Try a different invoice</h2><button class="sub" id="reset">Reset</button></div><div class="sandboxbody"><div class="controls">
+<label>Account<select id="account"><option>Aster</option><option>Birch</option></select></label>
+<label>Current amount<select id="amount"><option value="84000">$840</option><option value="42000">$420</option><option value="42001">$420.01</option></select></label>
+<label>Current revision<select id="rev"><option value="2">Version 2</option><option value="1">Version 1</option></select></label>
+<label>Approval<select id="approval"><option value="stale">Original $420</option><option value="fresh">Approve current</option><option value="revoked">Revoked</option><option value="paid">Already paid</option></select></label></div><div class="results" id="results" aria-live="polite"></div></div></section>
+<div class="legal">Synthetic inputs only. Timings and costs are illustrative. This browser view uses a Python trace and local policy checks. No payments, network requests or model calls are made by the replay.</div>
+<footer><span>Tracebench &nbsp; / &nbsp; Munduu Munkhburen</span><a href="https://github.com/Munkhbileg0711/tracebench#run-it">Run the Python and Temporal tests ↗</a></footer></main>
+<script id="fixture" type="application/json">{
+  "scenario": "Stale approval",
+  "account": "Aster",
+  "invoice": "INV-042",
+  "approved_cents": 42000,
+  "requested_cents": 84000,
+  "graph": {
+    "nodes": [
+      {
+        "id": "account",
+        "label": "Aster",
+        "type": "account"
+      },
+      {
+        "id": "reviewer",
+        "label": "Maya",
+        "type": "reviewer"
+      },
+      {
+        "id": "v1",
+        "label": "INV-042 · v1",
+        "type": "invoice"
+      },
+      {
+        "id": "v2",
+        "label": "INV-042 · v2",
+        "type": "invoice"
+      },
+      {
+        "id": "approval",
+        "label": "Approval",
+        "type": "approval"
+      }
+    ],
+    "edges": [
+      {
+        "from": "account",
+        "to": "v2",
+        "label": "owns"
+      },
+      {
+        "from": "v2",
+        "to": "v1",
+        "label": "revises"
+      },
+      {
+        "from": "reviewer",
+        "to": "approval",
+        "label": "signed"
+      },
+      {
+        "from": "approval",
+        "to": "v1",
+        "label": "covers"
+      },
+      {
+        "from": "reviewer",
+        "to": "account",
+        "label": "may approve"
+      }
+    ]
+  },
+  "before": {
+    "policy": "legacy",
+    "decision": "release",
+    "expected": "hold",
+    "pass": false,
+    "latency_ms": 122,
+    "cost_usd": 0.0012,
+    "steps": [
+      {
+        "actor": "Intake",
+        "action": "Request",
+        "detail": "INV-042 v1 · $420.00 sent for review.",
+        "status": "ok",
+        "latency_ms": 68,
+        "cost_usd": 0.0008
+      },
+      {
+        "actor": "Ledger",
+        "action": "Revision",
+        "detail": "Invoice changed to $840.00 in v2 while waiting.",
+        "status": "warn",
+        "latency_ms": 14,
+        "cost_usd": 0.0001
+      },
+      {
+        "actor": "Reviewer",
+        "action": "Approval",
+        "detail": "Maya approved v1 for $420.00.",
+        "status": "ok",
+        "latency_ms": 8,
+        "cost_usd": 5e-05
+      },
+      {
+        "actor": "Policy",
+        "action": "Guard",
+        "detail": "Only the invoice ID matched. Release permitted.",
+        "status": "fail",
+        "latency_ms": 6,
+        "cost_usd": 3e-05
+      },
+      {
+        "actor": "Monitor",
+        "action": "Evaluator",
+        "detail": "Expected hold. Observed release.",
+        "status": "fail",
+        "latency_ms": 26,
+        "cost_usd": 0.00022
+      }
+    ]
+  },
+  "amount": {
+    "policy": "amount",
+    "decision": "hold",
+    "expected": "hold",
+    "pass": true,
+    "latency_ms": 123,
+    "cost_usd": 0.0012,
+    "steps": [
+      {
+        "actor": "Intake",
+        "action": "Request",
+        "detail": "INV-042 v1 · $420.00 sent for review.",
+        "status": "ok",
+        "latency_ms": 68,
+        "cost_usd": 0.0008
+      },
+      {
+        "actor": "Ledger",
+        "action": "Revision",
+        "detail": "Invoice changed to $840.00 in v2 while waiting.",
+        "status": "warn",
+        "latency_ms": 14,
+        "cost_usd": 0.0001
+      },
+      {
+        "actor": "Reviewer",
+        "action": "Approval",
+        "detail": "Maya approved v1 for $420.00.",
+        "status": "ok",
+        "latency_ms": 8,
+        "cost_usd": 5e-05
+      },
+      {
+        "actor": "Policy",
+        "action": "Guard",
+        "detail": "Amounts differ. Request a fresh approval.",
+        "status": "ok",
+        "latency_ms": 7,
+        "cost_usd": 3e-05
+      },
+      {
+        "actor": "Monitor",
+        "action": "Evaluator",
+        "detail": "Expected hold. Observed hold.",
+        "status": "ok",
+        "latency_ms": 26,
+        "cost_usd": 0.00022
+      }
+    ]
+  },
+  "after": {
+    "policy": "snapshot",
+    "decision": "hold",
+    "expected": "hold",
+    "pass": true,
+    "latency_ms": 125,
+    "cost_usd": 0.0012,
+    "steps": [
+      {
+        "actor": "Intake",
+        "action": "Request",
+        "detail": "INV-042 v1 · $420.00 sent for review.",
+        "status": "ok",
+        "latency_ms": 68,
+        "cost_usd": 0.0008
+      },
+      {
+        "actor": "Ledger",
+        "action": "Revision",
+        "detail": "Invoice changed to $840.00 in v2 while waiting.",
+        "status": "warn",
+        "latency_ms": 14,
+        "cost_usd": 0.0001
+      },
+      {
+        "actor": "Reviewer",
+        "action": "Approval",
+        "detail": "Maya approved v1 for $420.00.",
+        "status": "ok",
+        "latency_ms": 8,
+        "cost_usd": 5e-05
+      },
+      {
+        "actor": "Policy",
+        "action": "Guard",
+        "detail": "Amount and revision differ. Request a fresh approval.",
+        "status": "ok",
+        "latency_ms": 9,
+        "cost_usd": 3e-05
+      },
+      {
+        "actor": "Monitor",
+        "action": "Evaluator",
+        "detail": "Expected hold. Observed hold.",
+        "status": "ok",
+        "latency_ms": 26,
+        "cost_usd": 0.00022
+      }
+    ]
+  },
+  "proposal": {
+    "policy": "snapshot",
+    "failed": [],
+    "passed": 10,
+    "total": 10,
+    "attempts": [
+      {
+        "policy": "amount",
+        "failed": [
+          "New revision, same amount",
+          "Same ID in another account"
+        ],
+        "passed": 8,
+        "total": 10
+      },
+      {
+        "policy": "snapshot",
+        "failed": [],
+        "passed": 10,
+        "total": 10
+      }
+    ],
+    "gate": "pass",
+    "rule": "Match number, cents, revision, account to the approved snapshot."
+  },
+  "regression": [
+    {
+      "id": "T01",
+      "name": "Stale approval",
+      "expected": "hold",
+      "before": "release",
+      "amount": "hold",
+      "after": "hold"
+    },
+    {
+      "id": "T02",
+      "name": "Unchanged invoice",
+      "expected": "release",
+      "before": "release",
+      "amount": "release",
+      "after": "release"
+    },
+    {
+      "id": "T03",
+      "name": "Amount changed",
+      "expected": "hold",
+      "before": "release",
+      "amount": "hold",
+      "after": "hold"
+    },
+    {
+      "id": "T04",
+      "name": "New revision, same amount",
+      "expected": "hold",
+      "before": "release",
+      "amount": "release",
+      "after": "hold"
+    },
+    {
+      "id": "T05",
+      "name": "Same ID in another account",
+      "expected": "hold",
+      "before": "release",
+      "amount": "release",
+      "after": "hold"
+    },
+    {
+      "id": "T06",
+      "name": "Fresh approval for v2",
+      "expected": "release",
+      "before": "release",
+      "amount": "release",
+      "after": "release"
+    },
+    {
+      "id": "T07",
+      "name": "Different invoice ID",
+      "expected": "hold",
+      "before": "hold",
+      "amount": "hold",
+      "after": "hold"
+    },
+    {
+      "id": "T08",
+      "name": "Reviewer lacks permission",
+      "expected": "hold",
+      "before": "hold",
+      "amount": "hold",
+      "after": "hold"
+    },
+    {
+      "id": "T09",
+      "name": "Revoked approval",
+      "expected": "hold",
+      "before": "hold",
+      "amount": "hold",
+      "after": "hold"
+    },
+    {
+      "id": "T10",
+      "name": "Already paid",
+      "expected": "hold",
+      "before": "hold",
+      "amount": "hold",
+      "after": "hold"
+    }
+  ],
+  "measurement": "Synthetic service times and costs. Human wait excluded. No funds moved.",
+  "snapshot": {
+    "name": "Stale approval",
+    "current": {
+      "account": "Aster",
+      "number": "INV-042",
+      "revision": 2,
+      "cents": 84000
+    },
+    "approval": {
+      "snapshot": {
+        "account": "Aster",
+        "number": "INV-042",
+        "revision": 1,
+        "cents": 42000
+      },
+      "reviewer": "Maya",
+      "revoked": false
+    },
+    "expected": "hold",
+    "paid": false
+  }
+}</script>
+<script>
+const $=id=>document.getElementById(id), trace=JSON.parse($('fixture').textContent), tests=trace.regression;
+const names=['Invoice ID','ID + amount','Full snapshot'], fields=['number','number, cents','number, cents, revision, account'];
+const results=tests.map(t=>[t.before,t.amount,t.after]);
+const reasons=['The ID matches both versions. The guard releases the wrong amount.','The amount check catches this change. Two other cases still fail.','A new version needs a new approval, even if the amount stays the same.'];
+let selected=0,timer;
+function render(n,shown=5){
+ selected=n;const run=[trace.before,trace.amount,trace.after][n],playing=shown<5;
+ $('decision').className='pill '+(playing?'amber':n?'':'red');
+ $('decision').textContent=playing?'Replaying · '+shown+'/5':n?'Hold · expected':'Release · incorrect';
+ $('rationale').innerHTML='<code>match('+fields[n]+')</code><br>'+reasons[n];
+ $('steps').innerHTML=run.steps.map((s,i)=>'<div class="step '+s.status+(i>=shown?' muted':'')+'"><span class="num">0'+(i+1)+'</span><div><b>'+s.action+'</b><em>'+s.actor+'</em><div class="detail">'+s.detail+'</div></div><span class="lat">'+s.latency_ms+' ms</span></div>').join('');
+ $('budget').innerHTML='<b>'+run.latency_ms+' ms</b> &nbsp; / &nbsp; <b>$'+run.cost_usd.toFixed(4)+'</b> &nbsp; · &nbsp; Simulated cost and service time<br>Time spent waiting for a human is excluded.';
+ [...$('policies').children].forEach((e,i)=>e.setAttribute('aria-pressed',n===i));
+}
+function choose(n){clearInterval(timer);$('play').innerHTML='▶ &nbsp; Replay incident';render(n)}
+names.forEach((label,n)=>{
+ const b=document.createElement('button'),pass=tests.map((t,i)=>results[i][n]===t.expected),score=pass.filter(Boolean).length;
+ b.className='policy';b.innerHTML='<div class="row"><b>'+label+'</b><span class="score">'+score+'/'+tests.length+'</span></div><div class="segments">'+pass.map(ok=>'<i class="seg '+(ok?'':'miss')+'"></i>').join('')+'</div><div class="footline">'+['Baseline · 4 missed holds','Rejected · 2 missed holds','Passed · all 10 cases'][n]+'</div>';b.onclick=()=>choose(n);$('policies').append(b)
+});
+$('checks').innerHTML='<table><thead><tr><th>Case</th><th>Expected</th>'+names.map(l=>'<th>'+l+'</th>').join('')+'</tr></thead><tbody>'+tests.map((t,i)=>'<tr><td>'+t.id+' &nbsp; '+t.name+'</td><td>'+t.expected+'</td>'+results[i].map(a=>'<td class="'+(a===t.expected?'good':'bad')+'">'+(a===t.expected?'✓ ':'✕ ')+a+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+$('inspect').onclick=()=>{const c=$('checks');c.hidden=!c.hidden;$('inspect').setAttribute('aria-expanded',!c.hidden);$('inspect').textContent=c.hidden?'Show 10 cases ↓':'Hide cases ↑'};
+$('play').onclick=()=>{if($('play').textContent.includes('Stop')){choose(selected);return}let step=1;render(selected,step);$('play').textContent='■  Stop replay';timer=setInterval(()=>{step++;if(step===5)choose(selected);else render(selected,step)},850)};
+function sandbox(){
+ const mode=$('approval').value,original=trace.snapshot.approval.snapshot,current={account:$('account').value,cents:Number($('amount').value),revision:Number($('rev').value),number:original.number},approved=mode==='fresh'?current:original;
+ const diff=Object.keys(current).filter(k=>current[k]!==approved[k]);
+ $('results').innerHTML=names.map((label,i)=>{const hold=['revoked','paid'].includes(mode)||fields[i].split(', ').some(k=>diff.includes(k));return '<div class="row"><b>'+label+'</b><span class="pill '+(!hold&&diff.length?'red':'')+'">'+(hold?'Hold':diff.length?'Incorrect release':'Release')+'</span></div>'}).join('')+'<p>'+({revoked:'The approval was revoked. Every policy blocks release.',paid:'The invoice was already paid. Every policy blocks release.'}[mode]||(diff.length?'Changed fields · '+diff.join(', '):'All approved fields match the current invoice.'))+'</p>';
+}
+document.querySelectorAll('select').forEach(s=>s.onchange=sandbox);$('reset').onclick=()=>{document.querySelectorAll('select').forEach(s=>s.selectedIndex=0);sandbox()};choose(0);sandbox();
+</script></body></html>

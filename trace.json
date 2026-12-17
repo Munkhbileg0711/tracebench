@@ -1,0 +1,342 @@
+{
+  "scenario": "Stale approval",
+  "account": "Aster",
+  "invoice": "INV-042",
+  "approved_cents": 42000,
+  "requested_cents": 84000,
+  "graph": {
+    "nodes": [
+      {
+        "id": "account",
+        "label": "Aster",
+        "type": "account"
+      },
+      {
+        "id": "reviewer",
+        "label": "Maya",
+        "type": "reviewer"
+      },
+      {
+        "id": "v1",
+        "label": "INV-042 · v1",
+        "type": "invoice"
+      },
+      {
+        "id": "v2",
+        "label": "INV-042 · v2",
+        "type": "invoice"
+      },
+      {
+        "id": "approval",
+        "label": "Approval",
+        "type": "approval"
+      }
+    ],
+    "edges": [
+      {
+        "from": "account",
+        "to": "v2",
+        "label": "owns"
+      },
+      {
+        "from": "v2",
+        "to": "v1",
+        "label": "revises"
+      },
+      {
+        "from": "reviewer",
+        "to": "approval",
+        "label": "signed"
+      },
+      {
+        "from": "approval",
+        "to": "v1",
+        "label": "covers"
+      },
+      {
+        "from": "reviewer",
+        "to": "account",
+        "label": "may approve"
+      }
+    ]
+  },
+  "before": {
+    "policy": "legacy",
+    "decision": "release",
+    "expected": "hold",
+    "pass": false,
+    "latency_ms": 122,
+    "cost_usd": 0.0012,
+    "steps": [
+      {
+        "actor": "Intake",
+        "action": "Request",
+        "detail": "INV-042 v1 · $420.00 sent for review.",
+        "status": "ok",
+        "latency_ms": 68,
+        "cost_usd": 0.0008
+      },
+      {
+        "actor": "Ledger",
+        "action": "Revision",
+        "detail": "Invoice changed to $840.00 in v2 while waiting.",
+        "status": "warn",
+        "latency_ms": 14,
+        "cost_usd": 0.0001
+      },
+      {
+        "actor": "Reviewer",
+        "action": "Approval",
+        "detail": "Maya approved v1 for $420.00.",
+        "status": "ok",
+        "latency_ms": 8,
+        "cost_usd": 5e-05
+      },
+      {
+        "actor": "Policy",
+        "action": "Guard",
+        "detail": "Only the invoice ID matched. Release permitted.",
+        "status": "fail",
+        "latency_ms": 6,
+        "cost_usd": 3e-05
+      },
+      {
+        "actor": "Monitor",
+        "action": "Evaluator",
+        "detail": "Expected hold. Observed release.",
+        "status": "fail",
+        "latency_ms": 26,
+        "cost_usd": 0.00022
+      }
+    ]
+  },
+  "amount": {
+    "policy": "amount",
+    "decision": "hold",
+    "expected": "hold",
+    "pass": true,
+    "latency_ms": 123,
+    "cost_usd": 0.0012,
+    "steps": [
+      {
+        "actor": "Intake",
+        "action": "Request",
+        "detail": "INV-042 v1 · $420.00 sent for review.",
+        "status": "ok",
+        "latency_ms": 68,
+        "cost_usd": 0.0008
+      },
+      {
+        "actor": "Ledger",
+        "action": "Revision",
+        "detail": "Invoice changed to $840.00 in v2 while waiting.",
+        "status": "warn",
+        "latency_ms": 14,
+        "cost_usd": 0.0001
+      },
+      {
+        "actor": "Reviewer",
+        "action": "Approval",
+        "detail": "Maya approved v1 for $420.00.",
+        "status": "ok",
+        "latency_ms": 8,
+        "cost_usd": 5e-05
+      },
+      {
+        "actor": "Policy",
+        "action": "Guard",
+        "detail": "Amounts differ. Request a fresh approval.",
+        "status": "ok",
+        "latency_ms": 7,
+        "cost_usd": 3e-05
+      },
+      {
+        "actor": "Monitor",
+        "action": "Evaluator",
+        "detail": "Expected hold. Observed hold.",
+        "status": "ok",
+        "latency_ms": 26,
+        "cost_usd": 0.00022
+      }
+    ]
+  },
+  "after": {
+    "policy": "snapshot",
+    "decision": "hold",
+    "expected": "hold",
+    "pass": true,
+    "latency_ms": 125,
+    "cost_usd": 0.0012,
+    "steps": [
+      {
+        "actor": "Intake",
+        "action": "Request",
+        "detail": "INV-042 v1 · $420.00 sent for review.",
+        "status": "ok",
+        "latency_ms": 68,
+        "cost_usd": 0.0008
+      },
+      {
+        "actor": "Ledger",
+        "action": "Revision",
+        "detail": "Invoice changed to $840.00 in v2 while waiting.",
+        "status": "warn",
+        "latency_ms": 14,
+        "cost_usd": 0.0001
+      },
+      {
+        "actor": "Reviewer",
+        "action": "Approval",
+        "detail": "Maya approved v1 for $420.00.",
+        "status": "ok",
+        "latency_ms": 8,
+        "cost_usd": 5e-05
+      },
+      {
+        "actor": "Policy",
+        "action": "Guard",
+        "detail": "Amount and revision differ. Request a fresh approval.",
+        "status": "ok",
+        "latency_ms": 9,
+        "cost_usd": 3e-05
+      },
+      {
+        "actor": "Monitor",
+        "action": "Evaluator",
+        "detail": "Expected hold. Observed hold.",
+        "status": "ok",
+        "latency_ms": 26,
+        "cost_usd": 0.00022
+      }
+    ]
+  },
+  "proposal": {
+    "policy": "snapshot",
+    "failed": [],
+    "passed": 10,
+    "total": 10,
+    "attempts": [
+      {
+        "policy": "amount",
+        "failed": [
+          "New revision, same amount",
+          "Same ID in another account"
+        ],
+        "passed": 8,
+        "total": 10
+      },
+      {
+        "policy": "snapshot",
+        "failed": [],
+        "passed": 10,
+        "total": 10
+      }
+    ],
+    "gate": "pass",
+    "rule": "Match number, cents, revision, account to the approved snapshot."
+  },
+  "regression": [
+    {
+      "id": "T01",
+      "name": "Stale approval",
+      "expected": "hold",
+      "before": "release",
+      "amount": "hold",
+      "after": "hold"
+    },
+    {
+      "id": "T02",
+      "name": "Unchanged invoice",
+      "expected": "release",
+      "before": "release",
+      "amount": "release",
+      "after": "release"
+    },
+    {
+      "id": "T03",
+      "name": "Amount changed",
+      "expected": "hold",
+      "before": "release",
+      "amount": "hold",
+      "after": "hold"
+    },
+    {
+      "id": "T04",
+      "name": "New revision, same amount",
+      "expected": "hold",
+      "before": "release",
+      "amount": "release",
+      "after": "hold"
+    },
+    {
+      "id": "T05",
+      "name": "Same ID in another account",
+      "expected": "hold",
+      "before": "release",
+      "amount": "release",
+      "after": "hold"
+    },
+    {
+      "id": "T06",
+      "name": "Fresh approval for v2",
+      "expected": "release",
+      "before": "release",
+      "amount": "release",
+      "after": "release"
+    },
+    {
+      "id": "T07",
+      "name": "Different invoice ID",
+      "expected": "hold",
+      "before": "hold",
+      "amount": "hold",
+      "after": "hold"
+    },
+    {
+      "id": "T08",
+      "name": "Reviewer lacks permission",
+      "expected": "hold",
+      "before": "hold",
+      "amount": "hold",
+      "after": "hold"
+    },
+    {
+      "id": "T09",
+      "name": "Revoked approval",
+      "expected": "hold",
+      "before": "hold",
+      "amount": "hold",
+      "after": "hold"
+    },
+    {
+      "id": "T10",
+      "name": "Already paid",
+      "expected": "hold",
+      "before": "hold",
+      "amount": "hold",
+      "after": "hold"
+    }
+  ],
+  "measurement": "Synthetic service times and costs. Human wait excluded. No funds moved.",
+  "snapshot": {
+    "name": "Stale approval",
+    "current": {
+      "account": "Aster",
+      "number": "INV-042",
+      "revision": 2,
+      "cents": 84000
+    },
+    "approval": {
+      "snapshot": {
+        "account": "Aster",
+        "number": "INV-042",
+        "revision": 1,
+        "cents": 42000
+      },
+      "reviewer": "Maya",
+      "revoked": false
+    },
+    "expected": "hold",
+    "paid": false
+  }
+}
